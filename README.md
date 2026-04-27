@@ -1,41 +1,84 @@
-# AI Blockchain Demo
+# AI Web3 Transaction Draft Demo
 
-Day 7 demo: a minimal safe transfer draft assistant for SepoliaETH.
+A small Next.js demo built around one rule:
 
-## Goal
+> AI can help draft a transaction, but it should not be allowed to sign or send it.
 
-The app demonstrates a safe transaction flow:
+The app takes a natural language request, asks an OpenAI-compatible model to turn it into a transfer draft, validates the result, and only then lets the user open MetaMask manually.
+
+## What it does
+
+Flow:
 
 ```txt
-Natural language input
--> AI transfer draft
--> safety validation
--> user risk approval
+User prompt
+-> AI-generated transfer draft
+-> safety checks
+-> user risk confirmation
 -> MetaMask connection
 -> Sepolia network check
--> explicit send button click
--> MetaMask signature confirmation
--> tx hash display
+-> explicit send button
+-> MetaMask confirmation
+-> tx hash
 ```
 
-## Safety Boundary
+The important part is the boundary: AI returns structured data, not execution.
 
-The AI route and app only create a draft. They do not sign or send automatically.
+## Stack
 
-Sensitive actions are guarded by these rules:
+- Next.js App Router
+- React
+- TypeScript
+- Tailwind CSS
+- wagmi
+- viem
+- TanStack Query
+- MetaMask
+- Sepolia
+- OpenAI-compatible Chat Completions API
 
-- Page load does not open MetaMask.
-- Draft generation does not open MetaMask.
-- Wallet connection does not send a transaction.
-- A new draft resets prior risk approval and transaction state.
-- Sending is disabled unless the draft is valid, risk is approved, MetaMask is connected, and the wallet is on Sepolia.
-- `sendTransaction` is only called inside the explicit send button handler.
-- MetaMask still performs the final user confirmation.
+## AI draft generation
 
-## OpenAI-Compatible API
+The draft API lives here:
 
-Draft generation uses a server route that calls an OpenAI-compatible
-`/chat/completions` endpoint.
+```txt
+app/api/draft/route.ts
+```
+
+The model extracts:
+
+```txt
+action
+chain
+asset
+amount
+to
+```
+
+The server does not fill in missing transaction details. If the prompt is unclear, the field stays empty and the safety layer blocks the draft.
+
+The server does force two safety fields:
+
+```json
+{
+  "executionMode": "draft_only",
+  "requiresApproval": true
+}
+```
+
+## Safety rules
+
+This demo is intentionally conservative:
+
+- Loading the page does not open MetaMask.
+- Generating a draft does not open MetaMask.
+- Connecting a wallet does not send anything.
+- Creating a new draft clears the previous approval and transaction state.
+- The send button stays disabled until the draft is valid, the user confirms risk, MetaMask is connected, and the wallet is on Sepolia.
+- `sendTransaction` is only called from the explicit send button handler.
+- MetaMask still asks the user for final confirmation.
+
+## Run locally
 
 Create `.env.local`:
 
@@ -45,60 +88,28 @@ OPENAI_MODEL=your_model_here
 OPENAI_BASE_URL=https://api.openai.com/v1
 ```
 
-`OPENAI_BASE_URL` can point to OpenAI or another provider that supports the
-OpenAI chat completions protocol.
-
-The AI generates the draft fields. The server does not invent missing
-`action`, `chain`, `asset`, `amount`, or `to` values; unclear fields stay empty
-and are blocked by safety validation.
-
-The server only forces these safety fields after the AI response:
-
-```json
-{
-  "executionMode": "draft_only",
-  "requiresApproval": true
-}
-```
-
-## Run
-
 ```powershell
 npm install
 npm run dev
 ```
 
-Open:
+Then open:
 
 ```txt
 http://localhost:3000
 ```
 
-## Demo Input
+Try this prompt:
 
 ```txt
 send 0.001 SepoliaETH to 0x000000000000000000000000000000000000dEaD
 ```
 
-Expected draft:
-
-```json
-{
-  "action": "transfer",
-  "chain": "sepolia",
-  "asset": "SepoliaETH",
-  "amount": "0.001",
-  "to": "0x000000000000000000000000000000000000dEaD",
-  "executionMode": "draft_only",
-  "requiresApproval": true
-}
-```
-
-## Checks
+## Useful commands
 
 ```powershell
 npm run typecheck
 npm run build
 ```
 
-In this Codex environment, `next build` may compile successfully and then fail with `spawn EPERM` because the environment blocks a Next.js worker process. If it runs normally in your local terminal, no project fix is needed.
+If `next build` works locally, the app is ready to deploy.
